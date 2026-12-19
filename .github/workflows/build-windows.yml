@@ -1,0 +1,28 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Download rcedit (to set the exe icon)
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile "src-tauri/rcedit-x64.exe"
+
+      - name: Build release
+        working-directory: src-tauri
+        run: cargo build --release
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: HTML2App-windows
+          path: src-tauri/target/release/html2app.exe

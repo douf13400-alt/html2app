@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Permissions of the HTML2App maker window","local":true,"windows":["main"],"permissions":["core:default","dialog:default"]}}

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML2App</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#d6dbe6; --accent:#2563eb; --accent-2:#1d4ed8; --ok:#15803d; --err:#b91c1c; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#0f1420; --card:#171e2e; --text:#e5e7eb; --muted:#9ca3af; --line:#2c3850; --accent:#3b82f6; --accent-2:#2563eb; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; }
+  }
+  :root[data-theme="dark"] { --bg:#0f1420; --card:#171e2e; --text:#e5e7eb; --muted:#9ca3af; --line:#2c3850; --accent:#3b82f6; --accent-2:#2563eb; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; font-size:15px; }
+  main { max-width:620px; margin:0 auto; padding:20px 16px 28px; }
+  h1 { font-size:22px; margin:4px 0 2px; }
+  .sub { color:var(--muted); margin:0 0 18px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .step { font-weight:600; margin:0 0 10px; display:flex; align-items:center; gap:8px; }
+  .num { width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:13px; flex:none; }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:18px; text-align:center; cursor:pointer; transition:.15s; }
+  .drop:hover, .drop.over { border-color:var(--accent); background:rgba(37,99,235,.06); }
+  .drop .file { font-weight:600; word-break:break-all; }
+  .drop .hint { color:var(--muted); font-size:13px; margin-top:4px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input[type=text] { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); font:inherit; }
+  input[type=text]:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); padding:10px 14px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; width:100%; padding:14px; font-size:16px; }
+  .primary:hover:not(:disabled) { background:var(--accent-2); border-color:var(--accent-2); }
+  .icon-row { display:flex; align-items:center; gap:12px; }
+  .icon-preview { width:56px; height:56px; border-radius:12px; border:1px solid var(--line); object-fit:cover; background:var(--bg); flex:none; }
+  .check { display:flex; gap:8px; align-items:center; margin-top:12px; font-size:14px; cursor:pointer; }
+  .progress { margin-top:4px; }
+  .bar { height:14px; background:var(--bg); border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .fill { height:100%; width:0; background:linear-gradient(90deg,var(--accent),#38bdf8); transition:width .2s; }
+  .status { margin-top:8px; font-size:14px; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
+  .pct { font-weight:700; color:var(--text); }
+  .msg { margin-top:12px; padding:12px; border-radius:10px; font-size:14px; white-space:pre-wrap; word-break:break-word; display:none; }
+  .msg.err { display:block; border:1px solid var(--err); color:var(--err); }
+  .msg.ok { display:block; border:1px solid var(--ok); color:var(--ok); }
+  .msg.warn { display:block; border:1px solid var(--warn); color:var(--warn); }
+  .actions { display:none; gap:8px; margin-top:12px; }
+  .actions.show { display:flex; }
+  .actions button { flex:1; }
+  .foot { color:var(--muted); font-size:12px; text-align:center; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HTML2App</h1>
+  <p class="sub">حوّل أي ملف HTML إلى برنامج exe يشتغل وحده، بدون تثبيت أي شيء.</p>
+
+  <section class="card">
+    <p class="step"><span class="num">1</span> اختر ملف HTML</p>
+    <div class="drop" id="drop">
+      <div class="file" id="htmlName">اسحب الملف هنا أو اضغط للاختيار</div>
+      <div class="hint" id="htmlHint">.html أو .htm</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <p class="step"><span class="num">2</span> اسم التطبيق</p>
+    <input type="text" id="name" placeholder="مثال: بطاقة الزيارة" maxlength="80">
+  </section>
+
+  <section class="card">
+    <p class="step"><span class="num">3</span> الأيقونة <small style="color:var(--muted);font-weight:400">(اختياري)</small></p>
+    <div class="icon-row">
+      <img class="icon-preview" id="iconPreview" alt="">
+      <div style="flex:1">
+        <div class="row">
+          <button id="btnIcon" type="button">اختر صورة</button>
+          <button id="btnIconClear" type="button" disabled>إلغاء</button>
+        </div>
+        <div class="hint" id="iconHint" style="color:var(--muted);font-size:13px;margin-top:6px">إذا لم تختر شيئاً، تتولد أيقونة تلقائية.</div>
+      </div>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="chkFolder">
+      <span>أضف الملفات الأخرى من مجلد HTML (css، js، صور…)</span>
+    </label>
+  </section>
+
+  <button class="primary" id="btnStart" type="button">ابدأ وأنشئ البرنامج</button>
+
+  <section class="card" style="margin-top:14px">
+    <div class="progress">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="status"><span id="stepText">جاهز</span><span class="pct" id="pct">0%</span></div>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="actions" id="actions">
+      <button id="btnReveal" type="button">افتح مكان الملف</button>
+      <button id="btnRun" type="button">شغّل التطبيق</button>
+    </div>
+  </section>
+
+  <div class="foot">HTML2App 1.0 · يعمل على ويندوز 10 و 11</div>
+</main>
+
+<script>
+(function () {
+  const T = window.__TAURI__;
+  const invoke = T.core.invoke;
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    drop: $("drop"), htmlName: $("htmlName"), htmlHint: $("htmlHint"),
+    name: $("name"), btnIcon: $("btnIcon"), btnIconClear: $("btnIconClear"),
+    iconPreview: $("iconPreview"), iconHint: $("iconHint"), chkFolder: $("chkFolder"),
+    btnStart: $("btnStart"), fill: $("fill"), pct: $("pct"), stepText: $("stepText"),
+    msg: $("msg"), actions: $("actions"), btnReveal: $("btnReveal"), btnRun: $("btnRun"),
+  };
+
+  let htmlPath = null;
+  let iconPath = null;
+  let builtPath = null;
+  let busy = false;
+
+  function showMsg(text, kind) {
+    el.msg.textContent = text;
+    el.msg.className = "msg " + (kind || "");
+  }
+  function clearMsg() { el.msg.className = "msg"; el.msg.textContent = ""; }
+  function errorText(e) { return typeof e === "string" ? e : (e && e.message) || String(e); }
+
+  function setBusy(on) {
+    busy = on;
+    el.btnStart.disabled = on;
+    el.btnIcon.disabled = on;
+    el.btnIconClear.disabled = on || !iconPath;
+    el.name.disabled = on;
+    el.chkFolder.disabled = on;
+    el.drop.style.pointerEvents = on ? "none" : "";
+  }
+
+  function setProgress(pct, text) {
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    el.fill.style.width = pct + "%";
+    el.pct.textContent = pct + "%";
+    if (text) el.stepText.textContent = text;
+  }
+
+  function setHtml(info) {
+    if (!info) return;
+    htmlPath = info.path;
+    el.htmlName.textContent = info.fileName;
+    el.htmlHint.textContent = info.folder;
+    if (!el.name.value.trim()) el.name.value = info.suggestedName;
+    el.chkFolder.checked = !!info.needsFolder;
+    builtPath = null;
+    el.actions.classList.remove("show");
+    clearMsg();
+  }
+
+  function setIcon(info) {
+    iconPath = info.path;
+    el.iconPreview.src = info.dataUrl;
+    el.iconHint.textContent = info.path.split(/[\\/]/).pop();
+    el.btnIconClear.disabled = false;
+  }
+
+  function clearIcon() {
+    iconPath = null;
+    el.iconPreview.removeAttribute("src");
+    el.iconHint.textContent = "إذا لم تختر شيئاً، تتولد أيقونة تلقائية.";
+    el.btnIconClear.disabled = true;
+  }
+
+  // Browse
+  el.drop.addEventListener("click", () => {
+    if (busy) return;
+    invoke("pick_html").then(setHtml).catch((e) => showMsg(errorText(e), "err"));
+  });
+
+  el.btnIcon.addEventListener("click", () => {
+    if (busy) return;
+    invoke("pick_icon").then((info) => info && setIcon(info)).catch((e) => showMsg(errorText(e), "err"));
+  });
+  el.btnIconClear.addEventListener("click", clearIcon);
+
+  // Drag & drop of the HTML file
+  T.event.listen("tauri://drag-enter", () => { if (!busy) el.drop.classList.add("over"); });
+  T.event.listen("tauri://drag-leave", () => el.drop.classList.remove("over"));
+  T.event.listen("tauri://drag-drop", (e) => {
+    el.drop.classList.remove("over");
+    if (busy) return;
+    const p = e.payload && e.payload.paths && e.payload.paths[0];
+    if (!p) return;
+    invoke("describe_dropped", { path: p }).then(setHtml).catch((err) => showMsg(errorText(err), "err"));
+  });
+
+  // Progress from the Rust side
+  T.event.listen("progress", (e) => setProgress(e.payload.pct, e.payload.text));
+
+  // Start
+  el.btnStart.addEventListener("click", () => {
+    if (busy) return;
+    const name = el.name.value.trim();
+    if (!htmlPath) return showMsg("اختر ملف HTML أولاً.", "err");
+    if (!name) return showMsg("اكتب اسم التطبيق.", "err");
+
+    clearMsg();
+    el.actions.classList.remove("show");
+    setBusy(true);
+    setProgress(0, "جارٍ التحضير…");
+
+    invoke("build_app", {
+      req: { htmlPath, name, iconPath, includeFolder: el.chkFolder.checked },
+    })
+      .then((res) => {
+        if (!res) { setProgress(0, "جاهز"); return; } // user cancelled the save dialog
+        builtPath = res.path;
+        setProgress(100, "تم!");
+        const mb = (res.size / (1024 * 1024)).toFixed(1);
+        if (res.warning) {
+          showMsg("تم إنشاء البرنامج (" + mb + " MB).\n" + res.warning, "warn");
+        } else {
+          showMsg("تم إنشاء البرنامج بنجاح (" + mb + " MB):\n" + res.path, "ok");
+        }
+        el.actions.classList.add("show");
+      })
+      .catch((e) => {
+        setProgress(0, "فشل");
+        showMsg(errorText(e), "err");
+      })
+      .finally(() => setBusy(false));
+  });
+
+  el.btnReveal.addEventListener("click", () => {
+    if (builtPath) invoke("reveal", { path: builtPath }).catch((e) => showMsg(errorText(e), "err"));
+  });
+  el.btnRun.addEventListener("click", () => {
+    if (builtPath) invoke("launch", { path: builtPath }).catch((e) => showMsg(errorText(e), "err"));
+  });
+})();
+</script>
+</body>
+</html>
