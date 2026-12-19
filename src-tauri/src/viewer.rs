@@ -11,6 +11,59 @@ use tauri::{Url, Webview, WebviewUrl, WebviewWindowBuilder};
 
 const SCHEME: &str = "appfs";
 
+/// Runs in every page of the generated app. Downloads made with <a download> + blob:
+/// are sent to Rust, which saves them in the Downloads folder.
+const DOWNLOAD_BRIDGE: &str = r#"
+(function () {
+  if (window.__h2aDownloads) return;
+  window.__h2aDownloads = true;
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+    if (!a || !a.href || a.href.indexOf('blob:') !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var name = a.getAttribute('download') || 'download';
+    fetch(a.href)
+      .then(function (r) { return r.blob(); })
+      .then(function (blob) {
+        return new Promise(function (resolve, reject) {
+          var fr = new FileReader();
+          fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
+          fr.onerror = reject;
+          fr.readAsDataURL(blob);
+        });
+      })
+      .then(function (b64) {
+        return window.__TAURI__.core.invoke('save_download', { name: name, data: b64 });
+      })
+      .then(function (path) { alert('تم حفظ الملف في:\n' + path); })
+      .catch(function (err) { alert('تعذّر حفظ الملف: ' + err); });
+  }, true);
+})();
+"#;
+
+#[tauri::command]
+fn save_download(name: String, data: String) -> Result<String, String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| e.to_string())?;
+    let dir = downloads_dir().ok_or("تعذّر إيجاد مجلد التحميلات")?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let safe = html2app_core::safe_file_name(&name);
+    let base = std::path::Path::new(&safe);
+    let stem = base.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "download".into());
+    let ext = base.extension().map(|s| format!(".{}", s.to_string_lossy())).unwrap_or_default();
+    let mut path = dir.join(&safe);
+    let mut i = 1;
+    while path.exists() {
+        path = dir.join(format!("{stem} ({i}){ext}"));
+        i += 1;
+    }
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 pub fn run(context: tauri::Context, app: PackedApp) {
     let manifest = app.manifest.clone();
     let shared = Arc::new(Mutex::new(app));
@@ -22,6 +75,7 @@ pub fn run(context: tauri::Context, app: PackedApp) {
 
     let proto = shared.clone();
     let result = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![save_download])
         .register_asynchronous_uri_scheme_protocol(SCHEME, move |_ctx, request, responder| {
             let shared = proto.clone();
             // Decompressing can be slow for big files: never block the UI thread.
@@ -38,6 +92,7 @@ pub fn run(context: tauri::Context, app: PackedApp) {
                 .inner_size(1100.0, 760.0)
                 .min_inner_size(360.0, 300.0)
                 .center()
+                .initialization_script(DOWNLOAD_BRIDGE)
                 .on_download(on_download);
             // Private storage per app (localStorage, cookies...), so two apps never share data.
             if let Some(dir) = data_dir(&manifest.id) {
