@@ -75,7 +75,10 @@ pub fn run(context: tauri::Context, app: PackedApp) {
 
     let proto = shared.clone();
     let result = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![save_download])
+        .invoke_handler(tauri::generate_handler![
+            save_download, db_get, db_save, db_prerestore, license_status,
+            license_activate, printers_list, print_receipt, print_labels
+        ])
         .register_asynchronous_uri_scheme_protocol(SCHEME, move |_ctx, request, responder| {
             let shared = proto.clone();
             // Decompressing can be slow for big files: never block the UI thread.
@@ -120,6 +123,76 @@ fn on_download(_webview: Webview, event: DownloadEvent<'_>) -> bool {
         }
     }
     true
+}
+
+/// The file `data/easystore.json` next to the generated exe (same place as the Tauri build).
+fn data_file() -> Result<std::path::PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("مسار البرنامج غير متوفر")?.join("data");
+    Ok(dir.join("easystore.json"))
+}
+
+fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn db_get() -> Result<serde_json::Value, String> {
+    let path = data_file()?;
+    if !path.exists() {
+        return Ok(serde_json::json!({ "exists": false, "data": null }));
+    }
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let data: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "exists": true, "data": data }))
+}
+
+#[tauri::command]
+fn db_save(data_json: String) -> Result<(), String> {
+    write_atomic(&data_file()?, data_json.as_bytes())
+}
+
+/// Keep a copy of the current data before a backup is restored.
+#[tauri::command]
+fn db_prerestore(data_json: String) -> Result<(), String> {
+    let path = data_file()?;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let dir = path.parent().ok_or("مسار البيانات غير متوفر")?;
+    write_atomic(&dir.join(format!("before-restore-{secs}.json")), data_json.as_bytes())
+}
+
+/// No license server in HTML2App builds: the app runs without a license lock.
+#[tauri::command]
+fn license_status() -> Option<serde_json::Value> {
+    None
+}
+
+#[tauri::command]
+fn license_activate(_key: String) -> serde_json::Value {
+    serde_json::json!({ "ok": false, "message": "التفعيل غير متوفر في هذه النسخة" })
+}
+
+#[tauri::command]
+fn printers_list() -> serde_json::Value {
+    serde_json::json!({ "printers": [], "default_printer": null, "engine": "none" })
+}
+
+#[tauri::command]
+fn print_receipt(_job: serde_json::Value) -> Result<(), String> {
+    Err("الطباعة المباشرة غير متوفرة هنا، ستفتح نافذة الطباعة العادية".into())
+}
+
+#[tauri::command]
+fn print_labels(_job: serde_json::Value) -> Result<(), String> {
+    Err("الطباعة المباشرة غير متوفرة هنا، ستفتح نافذة الطباعة العادية".into())
 }
 
 fn downloads_dir() -> Option<PathBuf> {
