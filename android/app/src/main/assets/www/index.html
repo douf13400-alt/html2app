@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تجربة</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #1e293b; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; text-align: center; }
+    button { font-size: 20px; padding: 12px 24px; border: 0; border-radius: 12px; background: #16a34a; color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>مرحبا من APK 🎉</h1>
+  <p id="out">اضغط الزر</p>
+  <button onclick="n = (+localStorage.getItem('n') || 0) + 1; localStorage.setItem('n', n); out.textContent = 'ضغطات: ' + n;">اضغط</button>
+</body>
+</html>
